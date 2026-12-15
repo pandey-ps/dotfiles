@@ -135,7 +135,7 @@
 		"path": "/home/pandeyps/.config/waybar/icons/memory.png",
 		"size": 16,
 		"tooltip": false,
-		"on-click": "alacritty msg create-window -o 'window.padding={x=0,y=0}' --title btop -e btop || alacritty --title btop -e btop"
+		"on-click": "alacritty msg create-window -o 'window.padding={x=0,y=0}' -o 'font.size=8.25' --title btop -e btop || alacritty -o 'font.size=8.25' --title btop -e btop"
 	},
 	"modules-center": [
 		"custom/clock"

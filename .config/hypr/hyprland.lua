@@ -162,7 +162,7 @@ hl.window_rule({
     name   = "btop-float",
     match  = { title = "^btop$" },
     float  = true,
-    size   = { 875, 600 },
+    size   = { 875, 592 },
     center = true,
 })
 
