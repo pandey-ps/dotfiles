@@ -5,7 +5,7 @@
 }
 
 window#waybar {
-	border: 2px solid rgba(158, 148, 137, 0.13);
+	border: none;
 	border-radius: 0px;
 
 	background-color: transparent;

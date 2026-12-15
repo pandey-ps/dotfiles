@@ -4,7 +4,7 @@
 	"height": 32,
 	"spacing": 0,
 	"tooltip": false,
-	"margin-top": 0,
+	"margin-top": 6,
 	"margin-left": 12,
 	"margin-right": 12,
 	"modules-left": [
