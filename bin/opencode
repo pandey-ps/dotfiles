@@ -19,6 +19,6 @@ fi
 "$real" "$@"
 rc=$?
 if [ -n "${ALACRITTY_WINDOW_ID:-}" ]; then
-  alacritty msg config -w "$ALACRITTY_WINDOW_ID" 'window.padding={x=12,y=12}' >/dev/null 2>&1 || true
+  alacritty msg config -w "$ALACRITTY_WINDOW_ID" 'window.padding={x=14,y=14}' >/dev/null 2>&1 || true
 fi
 exit $rc

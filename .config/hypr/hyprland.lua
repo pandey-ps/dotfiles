@@ -93,13 +93,12 @@ hl.config({
         rounding = 0,
 
         blur = {
-            enabled   = true,
-            size      = 2,
-            passes    = 3,
-            vibrancy  = 0,
-            noise     = 0.09,
-            contrast  = 1,
-            brightness = 0.9,
+            enabled    = true,
+            size       = 2,
+            passes     = 2,
+            special    = true,
+            brightness = 0.60,
+            contrast   = 0.75,
         },
 
         shadow = {
@@ -153,9 +152,10 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name  = "terminal-noblur",
-    match = { class = "^Alacritty$" },
-    no_blur = true,
+    name            = "terminal",
+    match           = { class = "^Alacritty$" },
+    opacity         = "0.97 0.9",
+    scroll_touchpad = 1.5,
 })
 
 hl.window_rule({
