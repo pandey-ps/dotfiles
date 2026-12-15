@@ -32,26 +32,26 @@
 		"on-click": "activate",
 		"all-outputs": true,
 		"format-icons": {
-			"1": "1",
-			"2": "2",
-			"3": "3",
-			"4": "4",
-			"5": "5",
-			"6": "6",
-			"7": "7",
-			"8": "8",
-			"9": "9",
-			"10": "10"
+			"1": "first",
+			"2": "second",
+			"3": "third",
+			"4": "fourth",
+			"5": "fifth",
+			"6": "sixth",
+			"7": "seventh",
+			"8": "eighth",
+			"9": "ninth",
+			"10": "tenth"
 		}
 	},
 	"custom/volume": {
 		"tooltip": false,
-		"format": "aud",
+		"format": "audio",
 		"on-click": "~/.config/waybar/scripts/audio-menu.sh"
 	},
 	"custom/battery": {
 		"tooltip": false,
-		"format": "bat",
+		"format": "battery",
 		"on-click": "~/.config/waybar/scripts/power-menu.sh"
 	},
 	"battery": {
@@ -64,17 +64,17 @@
 	},
 	"custom/wifi": {
 		"tooltip": false,
-		"format": "net",
+		"format": "wifi",
 		"on-click": "~/.config/waybar/scripts/wifi-menu.sh"
 	},
 	"custom/bluetooth": {
 		"tooltip": false,
-		"format": "bt",
+		"format": "bluetooth",
 		"on-click": "~/.config/waybar/scripts/bluetooth-menu.sh"
 	},
 	"custom/display": {
 		"tooltip": false,
-		"format": "dp",
+		"format": "display",
 		"on-click": "~/.config/waybar/scripts/display-menu.sh"
 	},
 	"custom/update": {
@@ -128,7 +128,7 @@
 	},
 	"custom/system": {
 		"tooltip": false,
-		"format": "i!",
+		"format": "power",
 		"on-click": "~/.config/waybar/scripts/system-menu.sh"
 	},
 	"image": {
