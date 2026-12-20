@@ -38,7 +38,8 @@ if ! bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
   exit 0
 fi
 
-bluetoothctl --timeout 10 scan on >/dev/null 2>&1 &
+# synchronous short scan so newly discovered devices show up in this menu
+bluetoothctl --timeout 6 scan on >/dev/null 2>&1 || true
 
 DEVICES=$(bluetoothctl devices 2>/dev/null || true)
 

@@ -43,7 +43,7 @@ active_ws_on() {
   hyprctl monitors all 2>/dev/null | awk -v m="Monitor $1" 'index($0,m)==1{f=1;next} /^Monitor /{f=0} f && /active workspace:/{print $3; exit}'
 }
 ws_has_windows() {
-  hyprctl workspaces 2>/dev/null | awk -v w="$1" '$1=="workspace" && $3==w{f=1;next} /^workspace /{f=0} f && $1=="windows:"{print ($2+0>0)?1:0; exit}'
+  hyprctl workspaces 2>/dev/null | awk -v w="$1" '$1=="workspace" && $2==w{f=1;next} /^workspace /{f=0} f && $1=="windows:"{print ($2+0>0)?1:0; exit}'
 }
 mon_disabled() {
   hyprctl monitors all 2>/dev/null | awk -v m="Monitor $1" 'index($0,m)==1{f=1;next} /^Monitor /{f=0} f && /disabled:/{print ($2=="true")?1:0; exit}'
@@ -55,33 +55,45 @@ apply_mon() {
   hyprctl eval "hl.monitor({output=\"$out\", $*})" >/dev/null 2>&1 || notify "failed to configure $out"
 }
 enable_mon() {
-  [ "$(mon_disabled "$1")" = "1" ] || return 0
+  [ -n "${1:-}" ] || return 0
   apply_mon "$1" "mode=\"preferred\", position=\"${2:-auto}\", scale=1, disabled=false"
 }
+ensure_mon() {
+  [ -n "${1:-}" ] || return 0
+  [ "$(mon_disabled "$1")" = "1" ] || return 0
+  enable_mon "$1" "${2:-auto}"
+}
 disable_mon() {
+  [ -n "${1:-}" ] || return 0
   hyprctl eval "hl.monitor({output=\"$1\", disabled=true})" >/dev/null 2>&1 || notify "failed to disable $1"
 }
 CHOICE1=$(echo "$CHOICE" | cut -d' ' -f1)
 case "$CHOICE1" in
   auto)
-    for out in $MONS; do enable_mon "$out"; done
+    for out in $MONS; do ensure_mon "$out"; done
     ;;
   laptop)
-    CARRY=$(active_ws_on "$EXT1")
+    if [ -z "${INTERNAL:-}" ]; then
+      notify "no internal monitor found"
+      exit 0
+    fi
+    CARRY=""
+    [ -n "${EXT1:-}" ] && CARRY=$(active_ws_on "$EXT1")
     FOCUS_MON="$INTERNAL"
     for out in $EXTERNALS; do disable_mon "$out"; done
-    enable_mon "$INTERNAL"
+    enable_mon "$INTERNAL" "0x0"
     ;;
   external)
     if [ -z "${EXT1:-}" ]; then
       notify "no external monitor found"
-    else
-      CARRY=$(active_ws_on "$INTERNAL")
-      FOCUS_MON="$EXT1"
-      enable_mon "$EXT1"
-      for out in $EXTERNALS; do [ "$out" != "$EXT1" ] && enable_mon "$out" "auto-right"; done
-      disable_mon "$INTERNAL"
+      exit 0
     fi
+    CARRY=""
+    [ -n "${INTERNAL:-}" ] && CARRY=$(active_ws_on "$INTERNAL")
+    FOCUS_MON="$EXT1"
+    enable_mon "$EXT1" "0x0"
+    for out in $EXTERNALS; do [ "$out" != "$EXT1" ] && ensure_mon "$out" "auto-right"; done
+    disable_mon "$INTERNAL"
     ;;
   arrange)
     if command -v wdisplays >/dev/null 2>&1; then
@@ -103,6 +115,6 @@ case "$CARRY" in ''|*[!0-9]*) CARRY="" ;; esac
 if [ -z "$CARRY" ]; then
   ACT=$(hyprctl activeworkspace 2>/dev/null | awk '/workspace ID/{print $3; exit}')
   case "$ACT" in ''|*[!0-9]*) ACT="" ;; esac
-  [ "$(ws_has_windows "$ACT")" = "1" ] || CARRY=$(hyprctl workspaces 2>/dev/null | awk '/^workspace /{id=$3} $1=="windows:" && $2+0>0{print id; exit}')
+  [ "$(ws_has_windows "$ACT")" = "1" ] || CARRY=$(hyprctl workspaces 2>/dev/null | awk '/^workspace /{id=$2} $1=="windows:" && $2+0>0{print id; exit}')
 fi
 [ -n "$CARRY" ] && hyprctl dispatch "hl.dsp.focus({workspace=$CARRY})" >/dev/null 2>&1 || true

@@ -19,60 +19,53 @@ get_src()  { pactl get-default-source 2>/dev/null || true; }
 CUR_SINK=$(get_sink || true)
 CUR_SRC=$(get_src || true)
 
-flat_list() {
-  pactl list sinks 2>/dev/null | awk '
-    /Name: /{n=$2}
-    /Description: /{d=substr($0,index($0,$2)); printf "%s|%s\n", n, d}
-  ' | while IFS='|' read -r name desc; do
-    [ -n "${name:-}" ] || continue
-    mark=" "; [ "${name:-}" = "${CUR_SINK:-}" ] && mark="▶"
-    printf "%s output: %s\n" "$mark" "$(printf '%s' "$desc" | tr 'A-Z' 'a-z')"
-  done
-  pactl list sources 2>/dev/null | awk '
-    /Name: /{n=$2}
-    /Description: /{d=substr($0,index($0,$2)); if (n !~ /\.monitor$/) printf "%s|%s\n", n, d}
-  ' | while IFS='|' read -r name desc; do
-    [ -n "${name:-}" ] || continue
-    mark=" "; [ "${name:-}" = "${CUR_SRC:-}" ] && mark="▶"
-    printf "%s input: %s\n" "$mark" "$(printf '%s' "$desc" | tr 'A-Z' 'a-z')"
-  done
-  return 0
-}
-
 move_all() {
   pactl list sink-inputs short 2>/dev/null | awk '{print $1}' | while read -r i; do
     pactl move-sink-input "$i" "$1" 2>/dev/null || true
   done
 }
 
+move_all_sources() {
+  pactl list source-outputs short 2>/dev/null | awk '{print $1}' | while read -r i; do
+    pactl move-source-output "$i" "$1" 2>/dev/null || true
+  done
+}
+
+# kind<TAB>name<TAB>display ; fuzzel shows only column 3.
+flat_list() {
+  pactl list sinks 2>/dev/null | awk -v cur="${CUR_SINK:-}" '
+    /Name: /{n=$2}
+    /Description: /{d=substr($0,index($0,$2)); mark=(n==cur)?"▶":" "; printf "sink\t%s\t%s output: %s\n", n, mark, tolower(d)}
+  '
+  pactl list sources 2>/dev/null | awk -v cur="${CUR_SRC:-}" '
+    /Name: /{n=$2}
+    /Description: /{d=substr($0,index($0,$2)); if (n ~ /\.monitor$/) next; mark=(n==cur)?"▶":" "; printf "source\t%s\t%s input: %s\n", n, mark, tolower(d)}
+  '
+  return 0
+}
+
 MENU="$(flat_list || true)"
 if [ -z "${MENU:-}" ]; then
-  MENU="  no audio devices found"
+  MENU="info\t\t  no audio devices found"
   NO_DEVICES=1
 fi
 COUNT=$(printf '%s\n' "$MENU" | wc -l)
-[ "$COUNT" -gt 8 ] && COUNT=8
+[ "$COUNT" -gt 12 ] && COUNT=12
 [ "$COUNT" -lt 2 ] && COUNT=2
 
-CHOICE=$(printf '%s\n' "$MENU" | fuzzel --dmenu --hide-prompt --lines="$COUNT") || exit 0
+CHOICE=$(printf '%s\n' "$MENU" | fuzzel --dmenu --with-nth=3 --hide-prompt --lines="$COUNT") || exit 0
 [ -z "${CHOICE:-}" ] && exit 0
 [ "${NO_DEVICES:-0}" -eq 1 ] && exit 0
 
-CLEAN=$(printf '%s' "$CHOICE" | sed 's/^▶ *//; s/^ *//')
-DESC=$(printf '%s' "$CLEAN" | sed 's/^output: //; s/^input: //')
+KIND=$(printf '%s' "$CHOICE" | cut -f1)
+NAME=$(printf '%s' "$CHOICE" | cut -f2)
+[ -n "${NAME:-}" ] || exit 0
 
-if printf '%s' "$CLEAN" | grep -q "^output:"; then
-  NAME=$(pactl list sinks 2>/dev/null | awk -v d="$DESC" 'BEGIN{IGNORECASE=1} /Name: /{n=$2} /Description: /{desc=substr($0,index($0,$2)); if(tolower(desc)==tolower(d)) print n}' | head -1 || true)
-  if [ -n "${NAME:-}" ]; then
+case "$KIND" in
+  sink)
     pactl set-default-sink "$NAME" 2>/dev/null && move_all "$NAME" || notify "could not switch sink"
-  else
-    notify "sink not found"
-  fi
-elif printf '%s' "$CLEAN" | grep -q "^input:"; then
-  NAME=$(pactl list sources 2>/dev/null | awk -v d="$DESC" 'BEGIN{IGNORECASE=1} /Name: /{n=$2} /Description: /{desc=substr($0,index($0,$2)); if(n !~ /\.monitor$/ && tolower(desc)==tolower(d)) print n}' | head -1 || true)
-  if [ -n "${NAME:-}" ]; then
-    pactl set-default-source "$NAME" 2>/dev/null || notify "could not switch source"
-  else
-    notify "source not found"
-  fi
-fi
+    ;;
+  source)
+    pactl set-default-source "$NAME" 2>/dev/null && move_all_sources "$NAME" || notify "could not switch source"
+    ;;
+esac

@@ -34,8 +34,8 @@ DISP='function disp(preview,  tmp,n,a,res,size) {
   return preview
 }'
 
-CHOICE=$(printf '%s\n' "$LIST" | awk "$DISP"' { line=$0; sub(/^[^\t]*\t/, "", line); print disp(line) }' | fuzzel --dmenu --prompt="clipboard: " --match-mode=exact --lines=12) || exit 0
+CHOICE=$(printf '%s\n' "$LIST" | awk "$DISP"' { id=$1; line=$0; sub(/^[^\t]*\t/, "", line); gsub(/\t/, " ", line); printf "%s\t%s\n", id, disp(line) }' | fuzzel --dmenu --with-nth=2 --prompt="clipboard: " --match-mode=exact --lines=12) || exit 0
 [ -n "${CHOICE:-}" ] || exit 0
-ID=$(printf '%s\n' "$LIST" | SEL="$CHOICE" awk -F'\t' "$DISP"' { line=$0; sub(/^[^\t]*\t/, "", line); if (disp(line) == ENVIRON["SEL"]) { print $1; exit } }' || true)
-[ -n "${ID:-}" ] || exit 0
+ID=$(printf '%s' "$CHOICE" | cut -f1)
+case "${ID:-}" in ''|*[!0-9]*) exit 0 ;; esac
 printf '%s' "$ID" | cliphist decode 2>/dev/null | wl-copy 2>/dev/null || notify "restore failed"

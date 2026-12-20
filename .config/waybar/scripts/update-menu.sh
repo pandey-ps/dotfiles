@@ -23,7 +23,11 @@ fi
 
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/waybar/update-count"
 UPD=$(cat "$CACHE" 2>/dev/null || true)
-[ -n "${UPD:-}" ] || UPD=$(yay -Qu 2>/dev/null | wc -l)
+if [ -z "${UPD:-}" ]; then
+  UPD=$(yay -Qu 2>/dev/null | wc -l)
+  mkdir -p "$(dirname "$CACHE")" 2>/dev/null || true
+  printf '%s' "$UPD" > "$CACHE" 2>/dev/null || true
+fi
 [ -n "${UPD:-}" ] || UPD=0
 
 if [ "$UPD" -eq 0 ]; then

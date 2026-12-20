@@ -1,9 +1,18 @@
 #!/bin/sh
 # xdph custom share picker (see ~/.config/hypr/xdph.conf).
 # Lists monitors + windows in fuzzel and prints the [SELECTION]
-# protocol xdph expects. Any args from xdph (--allow-token etc.)
-# are accepted and ignored. Cancel/empty -> silent exit 1.
+# protocol xdph expects. Passes the restore-token flag when xdph
+# invokes it with --allow-token. Cancel/empty -> silent exit 1.
 set -u
+
+ALLOW_TOKEN=0
+for arg in "$@"; do
+  case "$arg" in
+    --allow-token|--allow_token) ALLOW_TOKEN=1 ;;
+  esac
+done
+PREFIX='[SELECTION]/'
+[ "$ALLOW_TOKEN" -eq 1 ] && PREFIX='[SELECTION]r/'
 
 MAP=""
 MENU=""
@@ -41,13 +50,13 @@ CHOICE=$(printf '%s' "${CHOICE:-}" | sed 's/^ *//;s/ *$//')
 
 case "$CHOICE" in
   "screen: "*)
-    printf '[SELECTION]/screen:%s\n' "${CHOICE#screen: }"
+    printf '%s%s\n' "$PREFIX" "screen:${CHOICE#screen: }"
     exit 0
     ;;
   "window: "*)
     HANDLE=$(printf '%s\n' "$MAP" | SEL="$CHOICE" awk -F'\t' '$1 == ENVIRON["SEL"] { print $2; exit }' || true)
     [ -n "${HANDLE:-}" ] || exit 1
-    printf '[SELECTION]/window:%s\n' "$HANDLE"
+    printf '%s%s\n' "$PREFIX" "window:$HANDLE"
     exit 0
     ;;
   *) exit 1 ;;
