@@ -10,13 +10,29 @@ if ! command -v fuzzel >/dev/null 2>&1; then
   exit 1
 fi
 
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/display-menu"
-mkdir -p "$CACHE_DIR" 2>/dev/null || true
-LAYOUT_FILE="$CACHE_DIR/layout"
-cur_layout=$(cat "$LAYOUT_FILE" 2>/dev/null || echo "")
+if ! command -v hyprctl >/dev/null 2>&1; then
+  notify "hyprctl not found"
+  exit 1
+fi
+MON_INFO=$(hyprctl monitors all 2>/dev/null || true)
+MONS=$(printf '%s\n' "$MON_INFO" | awk '/^Monitor / && $2 != "FALLBACK" {print $2}')
+if [ -z "${MONS:-}" ]; then
+  notify "no monitors reported by hyprctl"
+  exit 1
+fi
+ACTIVE=$(printf '%s\n' "$MON_INFO" | awk '/^Monitor /{m=$2} /disabled: false/ && m != "FALLBACK" {print m}')
+INTERNAL_RE="^(eDP|LVDS|DSI)"
+INT_ON=$(printf '%s\n' "$ACTIVE" | grep -E "$INTERNAL_RE" | head -1 || true)
+EXT_ON=$(printf '%s\n' "$ACTIVE" | grep -v -E "$INTERNAL_RE" | head -1 || true)
+case "${INT_ON:+i}${EXT_ON:+e}" in
+  ie) cur_layout="auto" ;;
+  i)  cur_layout="laptop" ;;
+  e)  cur_layout="external" ;;
+  *)  cur_layout="" ;;
+esac
 MENU=""
 for item in "auto (all on, best res)" "laptop only" "external only" "arrange (gui)"; do
-  key=$(echo "$item" | cut -d'(' -f1 | xargs | tr 'A-Z' 'a-z')
+  key=$(echo "$item" | cut -d' ' -f1 | tr 'A-Z' 'a-z')
   if [ -n "$cur_layout" ] && [ "$key" = "$cur_layout" ]; then MENU="${MENU}▶ $item
 "
   else MENU="${MENU}  $item
@@ -26,19 +42,9 @@ done
 CHOICE=$(printf '%s' "$MENU" | fuzzel --dmenu --hide-prompt --lines=4) || exit 0
 [ -z "${CHOICE:-}" ] && exit 0
 CHOICE=$(echo "$CHOICE" | tr 'A-Z' 'a-z' | sed 's/^▶ *//; s/^ *//')
-if ! command -v hyprctl >/dev/null 2>&1; then
-  notify "hyprctl not found"
-  exit 1
-fi
-MONS=$(hyprctl monitors all 2>/dev/null | awk '/^Monitor /{print $2}')
-if [ -z "${MONS:-}" ]; then
-  notify "no monitors reported by hyprctl"
-  exit 1
-fi
-INTERNAL_RE="eDP|LVDS|DSI"
-INTERNAL=$(echo "$MONS" | grep -E "$INTERNAL_RE" | head -1 || true)
-EXTERNALS=$(echo "$MONS" | grep -v -E "^eDP|^LVDS|^DSI" || true)
-EXT1=$(echo "$EXTERNALS" | head -1)
+INTERNAL=$(printf '%s\n' "$MONS" | grep -E "$INTERNAL_RE" | head -1 || true)
+EXTERNALS=$(printf '%s\n' "$MONS" | grep -v -E "$INTERNAL_RE" || true)
+EXT1=$(printf '%s\n' "$EXTERNALS" | head -1)
 active_ws_on() {
   hyprctl monitors all 2>/dev/null | awk -v m="Monitor $1" 'index($0,m)==1{f=1;next} /^Monitor /{f=0} f && /active workspace:/{print $3; exit}'
 }
@@ -54,9 +60,19 @@ apply_mon() {
   out=$1; shift
   hyprctl eval "hl.monitor({output=\"$out\", $*})" >/dev/null 2>&1 || notify "failed to configure $out"
 }
+wait_enabled() {
+  [ -n "${1:-}" ] || return 1
+  i=0
+  while [ "$(mon_disabled "$1")" != "0" ]; do
+    i=$((i + 1))
+    [ "$i" -ge 30 ] && return 1
+    sleep 0.1
+  done
+}
 enable_mon() {
-  [ -n "${1:-}" ] || return 0
+  [ -n "${1:-}" ] || return 1
   apply_mon "$1" "mode=\"preferred\", position=\"${2:-auto}\", scale=1, disabled=false"
+  wait_enabled "$1" || { notify "failed to enable $1"; return 1; }
 }
 ensure_mon() {
   [ -n "${1:-}" ] || return 0
@@ -80,8 +96,13 @@ case "$CHOICE1" in
     CARRY=""
     [ -n "${EXT1:-}" ] && CARRY=$(active_ws_on "$EXT1")
     FOCUS_MON="$INTERNAL"
-    for out in $EXTERNALS; do disable_mon "$out"; done
-    enable_mon "$INTERNAL" "0x0"
+    if [ "$(mon_disabled "$INTERNAL")" != "0" ] && ! enable_mon "$INTERNAL" "auto-right"; then
+      exit 1
+    fi
+    for out in $EXTERNALS; do
+      [ "$(mon_disabled "$out")" = "0" ] && disable_mon "$out"
+    done
+    apply_mon "$INTERNAL" "mode=\"preferred\", position=\"0x0\", scale=1, disabled=false"
     ;;
   external)
     if [ -z "${EXT1:-}" ]; then
@@ -91,9 +112,12 @@ case "$CHOICE1" in
     CARRY=""
     [ -n "${INTERNAL:-}" ] && CARRY=$(active_ws_on "$INTERNAL")
     FOCUS_MON="$EXT1"
-    enable_mon "$EXT1" "0x0"
+    if [ "$(mon_disabled "$EXT1")" != "0" ] && ! enable_mon "$EXT1" "auto-right"; then
+      exit 1
+    fi
+    [ -n "${INTERNAL:-}" ] && [ "$(mon_disabled "$INTERNAL")" = "0" ] && disable_mon "$INTERNAL"
+    apply_mon "$EXT1" "mode=\"preferred\", position=\"0x0\", scale=1, disabled=false"
     for out in $EXTERNALS; do [ "$out" != "$EXT1" ] && ensure_mon "$out" "auto-right"; done
-    disable_mon "$INTERNAL"
     ;;
   arrange)
     if command -v wdisplays >/dev/null 2>&1; then
@@ -106,7 +130,6 @@ case "$CHOICE1" in
   *) exit 0 ;;
 esac
 sleep 1
-echo "$CHOICE1" > "$LAYOUT_FILE" 2>/dev/null || true
 # waybar self-reconfigures on monitor hotplug; supervisor in hyprland.lua owns the process
 # hyprpaper likewise supervised; it paints newly-enabled outputs itself
 case "$CARRY" in ''|*[!0-9]*) CARRY="" ;; esac
